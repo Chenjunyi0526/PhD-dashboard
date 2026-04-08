@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>To be a Doctor · 早日毕业</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dopamine: {
+                            orange: '#FF8C42',
+                            pink: '#FF6B8B',
+                            yellow: '#F9C74F',
+                            mint: '#43AA8B',
+                            sky: '#4D9DE0',
+                            purple: '#9B5DE5',
+                            coral: '#F48C6E',
+                            lime: '#A7C957',
+                        },
+                    },
+                    fontFamily: {
+                        'sans': ['Inter', 'system-ui', 'Segoe UI', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'colorful': '0 10px 20px -5px rgba(0,0,0,0.08), 0 0 0 1px rgba(255,140,66,0.1)',
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(145deg, #FFF7E8 0%, #FFFAF0 100%);
+            min-height: 100vh;
+        }
+        .hover-rainbow:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.02);
+            transition: all 0.2s ease;
+        }
+        button:active { transform: scale(0.97); }
+        .mood-emoji {
+            transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            cursor: pointer;
+        }
+        .mood-emoji:hover {
+            transform: scale(1.2);
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
+        }
+        .mood-active {
+            transform: scale(1.15);
+            filter: drop-shadow(0 0 6px #F9C74F);
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #FFE8D6; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #FF8C42; border-radius: 10px; }
+        .timer-pulse { animation: pulseGlow 1.2s infinite; }
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 0 0 rgba(255, 140, 66, 0.4); }
+            70% { box-shadow: 0 0 0 8px rgba(255, 140, 66, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 140, 66, 0); }
+        }
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5); backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center; z-index: 1000;
+            visibility: hidden; opacity: 0; transition: visibility 0.2s, opacity 0.2s;
+        }
+        .modal-overlay.active { visibility: visible; opacity: 1; }
+        .modal-content {
+            background: white; border-radius: 2rem; max-width: 90vw; width: 420px;
+            max-height: 70vh; overflow-y: auto; box-shadow: 0 25px 40px rgba(0,0,0,0.2);
+            border-top: 6px solid #FF8C42;
+        }
+        .calendar-day { transition: all 0.1s ease; }
+        .calendar-day.has-check { background-color: #F9C74F; color: #5a3e1b; font-weight: bold; border-radius: 9999px; }
+        .calendar-day.today { border: 2px solid #FF8C42; border-radius: 9999px; }
+        .calendar-day.holiday { color: #ef4444; font-weight: bold; }
+        .calendar-day.holiday.has-check { background-color: #fca5a5; color: #7f1d1d; }
+        .calendar-day.weekend { color: #f97316; }
+        .calendar-day.weekend.has-check { background-color: #fed7aa; color: #7c2d12; }
+        .calendar-day .holiday-label { display: block; font-size: 9px; line-height: 1; color: #ef4444; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        .work-active-glow { animation: workPulse 1.5s infinite; }
+        @keyframes workPulse {
+            0% { box-shadow: 0 0 0 0 rgba(67,170,139,0.3); }
+            70% { box-shadow: 0 0 0 6px rgba(67,170,139,0); }
+            100% { box-shadow: 0 0 0 0 rgba(67,170,139,0); }
+        }
+        .task-completed-text {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
+        .checkin-btn {
+            transition: all 0.18s ease;
+        }
+        .checkin-btn:active { transform: scale(0.95); }
+        .badge-qualified { background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; }
+        .badge-late { background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; }
+        .badge-pending { background:#f3f4f6; color:#6b7280; border:1px solid #e5e7eb; }
+        .badge-done { background:#ede9fe; color:#5b21b6; border:1px solid #c4b5fd; }
+        .badge-leave { background:#f0f0f0; color:#888; border:1px solid #d1d5db; }
+        .on-leave-card { filter: grayscale(0.35); }
+        .on-leave-card .leave-tag {
+            display: flex !important;
+        }
+        .leave-tag { display: none; }
+        .leave-modal-overlay {
+            position: fixed; top:0; left:0; width:100%; height:100%;
+            background:rgba(0,0,0,0.45); backdrop-filter:blur(3px);
+            display:flex; align-items:center; justify-content:center; z-index:2000;
+            visibility:hidden; opacity:0; transition:visibility 0.2s,opacity 0.2s;
+        }
+        .leave-modal-overlay.active { visibility:visible; opacity:1; }
+        .leave-modal-box {
+            background:white; border-radius:1.5rem; width:340px; max-width:92vw;
+            box-shadow:0 20px 40px rgba(0,0,0,0.18); border-top:5px solid #9B5DE5;
+            padding:1.5rem;
+        }
+        /* 云同步 */
+        .sync-chip { cursor:pointer; transition:all 0.2s ease; }
+        .sync-chip:hover { filter:brightness(0.95); transform:translateY(-1px); }
+        .sync-setup-overlay {
+            position:fixed; top:0; left:0; width:100%; height:100%;
+            background:rgba(0,0,0,0.5); backdrop-filter:blur(4px);
+            display:flex; align-items:center; justify-content:center; z-index:3000;
+            visibility:hidden; opacity:0; transition:visibility 0.2s,opacity 0.2s;
+        }
+        .sync-setup-overlay.active { visibility:visible; opacity:1; }
+        .sync-setup-box {
+            background:white; border-radius:1.5rem; width:420px; max-width:95vw;
+            box-shadow:0 20px 50px rgba(0,0,0,0.2); border-top:5px solid #4D9DE0;
+            padding:1.5rem; max-height:90vh; overflow-y:auto;
+        }
+    </style>
+</head>
+<body class="font-sans p-4 md:p-6 lg:p-8">
+    <div class="max-w-7xl mx-auto">
+        <!-- 头部 + 心情模块 -->
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-6 md:mb-8">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-dopamine-orange to-dopamine-pink bg-clip-text text-transparent">
+                    <i class="fas fa-flask text-dopamine-purple mr-2"></i> To be a Doctor
+                </h1>
+                <p class="text-amber-600/80 text-sm mt-1 flex items-center gap-2">
+                    <i class="far fa-calendar-alt text-dopamine-sky"></i>
+                    <span id="currentDate"></span>
+                    <span class="w-1 h-1 bg-amber-300 rounded-full"></span>
+                    <span>多巴胺满电 · 快乐科研</span>
+                </p>
+            </div>
+            <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-md px-3 py-2 flex items-center gap-2 border border-dopamine-yellow/40">
+                <span class="text-sm font-bold text-dopamine-orange flex items-center gap-1"><i class="far fa-smile-wink"></i> 心情</span>
+                <div class="flex gap-2 text-2xl">
+                    <span data-mood="happy" class="mood-emoji cursor-pointer">😊</span>
+                    <span data-mood="neutral" class="mood-emoji cursor-pointer">😐</span>
+                    <span data-mood="sad" class="mood-emoji cursor-pointer">😔</span>
+                </div>
+                <button id="viewMoodHistoryBtn" class="bg-gradient-to-r from-dopamine-yellow to-dopamine-orange text-white text-xs px-2.5 py-1 rounded-full shadow-sm hover:shadow transition flex items-center gap-1">
+                    <i class="fas fa-history"></i> 历史
+                </button>
+                <div id="moodHint" class="text-xs text-dopamine-mint ml-0"></div>
+            </div>
+            <!-- 云同步状态按钮 -->
+            <button id="syncChip" onclick="openSyncSetup()" class="sync-chip bg-white/80 backdrop-blur-sm rounded-2xl shadow-md px-3 py-2 flex items-center gap-1.5 border border-sky-200/60">
+                <i id="syncIcon" class="fas fa-cloud text-gray-300 text-sm"></i>
+                <span id="syncText" class="text-gray-400 text-xs font-medium">未配置</span>
+            </button>
+        </div>
+
+        <!-- 弹窗 -->
+        <div id="moodHistoryModal" class="modal-overlay"><div class="modal-content p-5"><div class="flex justify-between items-center border-b border-dopamine-yellow/30 pb-2 mb-3"><h3 class="text-lg font-bold text-dopamine-orange"><i class="far fa-smile"></i> 心情日记</h3><button class="close-modal-btn text-gray-400 hover:text-dopamine-pink text-xl">&times;</button></div><div id="moodHistoryList" class="space-y-2 max-h-[50vh] overflow-y-auto pr-1">加载中...</div></div></div>
+        <div id="taskHistoryModal" class="modal-overlay"><div class="modal-content p-5"><div class="flex justify-between items-center border-b border-dopamine-yellow/30 pb-2 mb-3"><h3 class="text-lg font-bold text-dopamine-pink"><i class="fas fa-check-circle"></i> 已完成任务 · 归档</h3><button class="close-modal-btn text-gray-400 hover:text-dopamine-pink text-xl">&times;</button></div><div id="taskHistoryList" class="space-y-2 max-h-[50vh] overflow-y-auto pr-1">加载中...</div></div></div>
+        <div id="foodHistoryModal" class="modal-overlay"><div class="modal-content p-5"><div class="flex justify-between items-center border-b border-dopamine-yellow/30 pb-2 mb-3"><h3 class="text-lg font-bold text-dopamine-mint"><i class="fas fa-utensils"></i> 饮食记录 · 历史</h3><button class="close-modal-btn text-gray-400 hover:text-dopamine-pink text-xl">&times;</button></div><div id="foodHistoryList" class="space-y-2 max-h-[50vh] overflow-y-auto pr-1">加载中...</div></div></div>
+        <div id="workCheckHistoryModal" class="modal-overlay"><div class="modal-content p-5"><div class="flex justify-between items-center border-b border-dopamine-yellow/30 pb-2 mb-3"><h3 class="text-lg font-bold text-dopamine-purple"><i class="fas fa-briefcase"></i> 工作打卡历史（含多时段）</h3><button class="close-modal-btn text-gray-400 hover:text-dopamine-pink text-xl">&times;</button></div><div id="workCheckHistoryList" class="space-y-3 max-h-[50vh] overflow-y-auto pr-1">加载中...</div></div></div>
+        <div id="mindHistoryModal" class="modal-overlay"><div class="modal-content p-5"><div class="flex justify-between items-center border-b border-dopamine-yellow/30 pb-2 mb-3"><h3 class="text-lg font-bold text-dopamine-sky"><i class="fas fa-heart"></i> 观心 · 每日回顾</h3><button class="close-modal-btn text-gray-400 hover:text-dopamine-pink text-xl">&times;</button></div><div id="mindHistoryList" class="space-y-3 max-h-[50vh] overflow-y-auto pr-1">加载中...</div></div></div>
+
+        <!-- 云同步设置弹窗 -->
+        <div id="syncSetupModal" class="sync-setup-overlay">
+            <div class="sync-setup-box">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold text-dopamine-sky flex items-center gap-2">
+                        <i class="fas fa-cloud"></i> 云端同步设置
+                    </h3>
+                    <button onclick="closeSyncSetup()" class="text-gray-400 hover:text-dopamine-pink text-xl">&times;</button>
+                </div>
+                <!-- 步骤说明 -->
+                <div class="mb-4 p-3 bg-sky-50 rounded-xl text-xs text-sky-700 leading-5">
+                    <div class="font-bold text-sm mb-1.5">📋 操作步骤（仅需配置一次）</div>
+                    <ol class="list-decimal list-inside space-y-1">
+                        <li>打开 <a href="https://console.firebase.google.com" target="_blank" class="underline font-medium">console.firebase.google.com</a>，用 Google 账号登录</li>
+                        <li>「添加项目」→ 随意命名 → 关闭 Google Analytics → 创建</li>
+                        <li>左侧「构建」→「Realtime Database」→「创建数据库」→ 选测试模式</li>
+                        <li>左侧齿轮⚙️「项目设置」→ 下滑到「您的应用」→「添加应用」选 Web(&lt;/&gt;)</li>
+                        <li>复制 <code class="bg-white px-1 rounded">firebaseConfig</code> 对象内容，粘贴到下方</li>
+                    </ol>
+                </div>
+                <!-- Firebase 配置 -->
+                <div class="mb-3">
+                    <label class="block text-sm font-semibold text-gray-700 mb-1"><i class="fas fa-code text-dopamine-sky/60"></i> Firebase 配置（JSON）</label>
+                    <textarea id="firebaseConfigInput" rows="7" placeholder='{&#10;  "apiKey": "AIza...",&#10;  "authDomain": "your-app.firebaseapp.com",&#10;  "databaseURL": "https://your-app-default-rtdb.firebaseio.com",&#10;  "projectId": "your-app",&#10;  ...&#10;}' class="w-full p-2.5 rounded-xl border border-sky-200 bg-sky-50/30 text-xs font-mono resize-none focus:border-dopamine-sky focus:ring-1 focus:ring-dopamine-sky"></textarea>
+                </div>
+                <!-- 同步密钥 -->
+                <div class="mb-4">
+                    <label class="block text-sm font-semibold text-gray-700 mb-1"><i class="fas fa-key text-dopamine-sky/60"></i> 同步密钥</label>
+                    <input id="syncKeyInput" type="text" placeholder="例如：junyi-phd-2026（各设备保持一致）" class="w-full p-2.5 rounded-xl border border-sky-200 bg-sky-50/30 text-sm focus:border-dopamine-sky focus:ring-1 focus:ring-dopamine-sky">
+                    <div class="text-xs text-gray-400 mt-1">密钥决定数据隔离，请勿外泄</div>
+                </div>
+                <div id="syncSetupError" class="hidden mb-3 p-2.5 bg-red-50 text-red-600 text-xs rounded-xl"></div>
+                <div class="flex gap-3">
+                    <button onclick="saveSyncConfig()" class="flex-1 bg-dopamine-sky hover:bg-dopamine-sky/85 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-2 shadow-sm">
+                        <i class="fas fa-plug"></i> 保存并连接
+                    </button>
+                    <button onclick="closeSyncSetup()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 py-2.5 rounded-xl font-medium">取消</button>
+                </div>
+                <div id="syncClearRow" class="mt-3 hidden">
+                    <button onclick="clearSyncConfig()" class="w-full bg-red-50 hover:bg-red-100 text-red-400 py-2 rounded-xl text-sm flex items-center justify-center gap-1.5">
+                        <i class="fas fa-unlink"></i> 断开同步 / 清除配置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 请假弹窗 -->
+        <div id="leaveModal" class="leave-modal-overlay">
+            <div class="leave-modal-box">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold text-dopamine-purple flex items-center gap-2">
+                        <i class="fas fa-umbrella-beach"></i> 申请请假
+                    </h3>
+                    <button id="leaveModalClose" class="text-gray-400 hover:text-dopamine-pink text-xl">&times;</button>
+                </div>
+                <div class="mb-3">
+                    <div id="leavePeriodLabel" class="text-sm font-semibold text-gray-600 mb-2"></div>
+                    <label class="block text-sm text-gray-600 mb-1"><i class="fas fa-pen text-dopamine-purple/60"></i> 请假事由（可选）</label>
+                    <textarea id="leaveReasonInput" rows="3" placeholder="例如：身体不适、私事处理、导师安排..." class="w-full p-3 rounded-xl border border-purple-200 bg-purple-50/30 focus:border-dopamine-purple focus:ring-1 focus:ring-dopamine-purple text-sm resize-none"></textarea>
+                </div>
+                <div class="flex gap-3 mt-4">
+                    <button id="leaveConfirmBtn" class="flex-1 bg-dopamine-purple hover:bg-dopamine-purple/85 text-white py-2.5 rounded-xl font-medium flex items-center justify-center gap-2 shadow-sm">
+                        <i class="fas fa-check"></i> 确认请假
+                    </button>
+                    <button id="leaveCancelBtn" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 py-2.5 rounded-xl font-medium">
+                        取消
+                    </button>
+                </div>
+                <div id="leaveCancelLeaveRow" class="mt-3 hidden">
+                    <button id="cancelLeaveBtn" class="w-full bg-red-50 hover:bg-red-100 text-red-500 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-1">
+                        <i class="fas fa-times-circle"></i> 撤销本时段请假
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="space-y-6">
+            <!-- 今日专注卡片 -->
+            <div class="bg-white rounded-2xl shadow-colorful hover-rainbow p-5 md:p-6" style="border-top: 4px solid #FF6B8B;">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-full bg-dopamine-yellow/20 flex items-center justify-center">
+                            <i class="fas fa-hourglass-half text-dopamine-orange text-2xl"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-800">今日专注时间</h2>
+                            <p class="text-gray-500 text-xs">自由计时 · 实时累计 · 自动同步统计看板</p>
+                        </div>
+                    </div>
+                    <div class="bg-dopamine-yellow/10 px-6 py-3 rounded-2xl text-center">
+                        <span id="todayFocusMinutes" class="text-4xl md:text-5xl font-black text-dopamine-orange">0</span>
+                        <span class="text-xl font-semibold text-dopamine-orange/80 ml-1">分钟</span>
+                    </div>
+                </div>
+                <div class="mt-5 flex flex-wrap gap-4 items-center justify-between border-t border-dopamine-yellow/20 pt-4">
+                    <div class="flex gap-3">
+                        <button id="startFocusBtn" class="bg-dopamine-orange hover:bg-dopamine-orange/85 text-white px-5 py-2.5 rounded-xl shadow-md flex items-center gap-2 transition font-medium"><i class="fas fa-play-circle"></i> 开始专注</button>
+                        <button id="stopFocusBtn" class="bg-dopamine-mint hover:bg-dopamine-mint/80 text-white px-5 py-2.5 rounded-xl shadow-md flex items-center gap-2 transition font-medium"><i class="fas fa-stop-circle"></i> 结束专注</button>
+                    </div>
+                    <div id="focusStatusBadge" class="text-sm bg-dopamine-lime/10 text-dopamine-mint px-3 py-1.5 rounded-full flex items-center gap-2">
+                        <i class="fas fa-info-circle"></i> <span id="focusActiveState">⏸️ 暂无进行中的专注</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 工作打卡 -->
+            <div class="bg-white rounded-2xl shadow-colorful p-5 md:p-6" style="border-left: 8px solid #43AA8B;">
+                <div class="flex items-center justify-between border-b border-dopamine-yellow/30 pb-2 mb-4">
+                    <div class="flex items-center gap-2">
+                        <i class="fas fa-briefcase text-dopamine-purple text-xl"></i>
+                        <h2 class="text-xl font-bold text-gray-800">工作打卡</h2>
+                        <span class="text-xs bg-dopamine-yellow/30 text-dopamine-orange px-2 py-0.5 rounded-full">支持多时段 · 自动累计时长</span>
+                    </div>
+                    <button id="viewWorkCheckHistoryBtn" class="text-dopamine-purple hover:text-dopamine-orange transition text-sm bg-purple-50 px-2 py-1 rounded-full flex items-center gap-1">
+                        <i class="fas fa-history"></i> 历史
+                    </button>
+                </div>
+                <!-- 三时段打卡总览 -->
+                <div class="bg-gradient-to-r from-amber-50 via-sky-50 to-purple-50 rounded-xl p-3 mb-4 flex flex-wrap items-center justify-around gap-2 text-sm font-bold">
+                    <div class="flex items-center gap-1 text-dopamine-orange"><i class="fas fa-sun"></i> 上午: <span id="morningAccum" class="font-mono">未打卡</span></div>
+                    <div class="w-px h-5 bg-gray-200 hidden sm:block"></div>
+                    <div class="flex items-center gap-1 text-dopamine-sky"><i class="fas fa-cloud-sun"></i> 下午: <span id="afternoonAccum" class="font-mono">未打卡</span></div>
+                    <div class="w-px h-5 bg-gray-200 hidden sm:block"></div>
+                    <div class="flex items-center gap-1 text-dopamine-purple"><i class="fas fa-moon"></i> 晚上: <span id="eveningAccum" class="font-mono">未打卡</span></div>
+                    <div class="w-px h-5 bg-gray-200 hidden sm:block"></div>
+                    <div class="flex items-center gap-1 text-dopamine-pink"><i class="fas fa-check-circle"></i> 今日: <span id="totalWorkAccum" class="font-mono">0/3 时段</span></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <!-- 上午 -->
+                    <div id="morningCard" class="bg-gradient-to-br from-orange-50 to-amber-50 rounded-xl p-4 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-bold text-dopamine-orange flex items-center gap-1"><i class="fas fa-sun"></i> 上午</h3>
+                            <span class="text-xs text-dopamine-orange/70">🌅 08:00-12:00</span>
+                        </div>
+                        <!-- 合格标准提示 -->
+                        <div class="text-xs text-amber-600/70 bg-amber-50 rounded-lg px-2 py-1 mb-2">⏰ 10:00前上班为合格</div>
+                        <!-- 请假标签（默认隐藏，请假后显示） -->
+                        <div class="leave-tag items-center gap-1.5 mb-2 bg-gray-100 rounded-lg px-2 py-1.5">
+                            <i class="fas fa-umbrella-beach text-gray-400 text-xs"></i>
+                            <span id="morningLeaveTag" class="text-xs text-gray-500 font-medium">请假中</span>
+                        </div>
+                        <!-- 打卡状态徽章 -->
+                        <div id="morningCheckinBadge" class="flex gap-1.5 mb-2 flex-wrap">
+                            <span id="morningInBadge" class="text-xs px-2 py-0.5 rounded-full badge-pending">上班 —</span>
+                            <span id="morningOutBadge" class="text-xs px-2 py-0.5 rounded-full badge-pending">下班 —</span>
+                        </div>
+                        <div class="flex gap-2 mb-2">
+                            <button onclick="workCheckin('morning','in')" id="morningInBtn" class="checkin-btn flex-1 bg-dopamine-orange text-white px-2 py-1.5 rounded-lg text-sm font-medium"><i class="fas fa-sign-in-alt"></i> 上午上班</button>
+                            <button onclick="workCheckin('morning','out')" id="morningOutBtn" class="checkin-btn flex-1 bg-dopamine-sky text-white px-2 py-1.5 rounded-lg text-sm font-medium"><i class="fas fa-sign-out-alt"></i> 上午下班</button>
+                        </div>
+                        <div class="flex gap-2 mb-2">
+                            <button onclick="openLeaveModal('morning')" id="morningLeaveBtn" class="checkin-btn w-full bg-gray-200 hover:bg-gray-300 text-gray-600 px-2 py-1.5 rounded-lg text-sm font-medium flex items-center justify-center gap-1.5"><i class="fas fa-umbrella-beach"></i> 请假</button>
+                        </div>
+                    </div>
+                    <!-- 下午 -->
+                    <div id="afternoonCard" class="bg-gradient-to-br from-sky-50 to-blue-50 rounded-xl p-4 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-bold text-dopamine-sky flex items-center gap-1"><i class="fas fa-cloud-sun"></i> 下午</h3>
+                            <span class="text-xs text-dopamine-sky/70">☕ 12:00-18:00</span>
+                        </div>
+                        <div class="text-xs text-sky-600/70 bg-sky-50 rounded-lg px-2 py-1 mb-2">⏰ 14:30前上班为合格</div>
+                        <div class="leave-tag items-center gap-1.5 mb-2 bg-gray-100 rounded-lg px-2 py-1.5">
+                            <i class="fas fa-umbrella-beach text-gray-400 text-xs"></i>
+                            <span id="afternoonLeaveTag" class="text-xs text-gray-500 font-medium">请假中</span>
+                        </div>
+                        <div id="afternoonCheckinBadge" class="flex gap-1.5 mb-2 flex-wrap">
+                            <span id="afternoonInBadge" class="text-xs px-2 py-0.5 rounded-full badge-pending">上班 —</span>
+                            <span id="afternoonOutBadge" class="text-xs px-2 py-0.5 rounded-full badge-pending">下班 —</span>
+                        </div>
+                        <div class="flex gap-2 mb-2">
+                            <button onclick="workCheckin('afternoon','in')" id="afternoonInBtn" class="checkin-btn flex-1 bg-dopamine-sky text-white px-2 py-1.5 rounded-lg text-sm font-medium"><i class="fas fa-sign-in-alt"></i> 下午上班</button>
+                            <button onclick="workCheckin('afternoon','out')" id="afternoonOutBtn" class="checkin-btn flex-1 bg-dopamine-purple text-white px-2 py-1.5 rounded-lg text-sm font-medium"><i class="fas fa-sign-out-alt"></i> 下午下班</button>
+                        </div>
+                        <div class="flex gap-2 mb-2">
+                            <button onclick="openLeaveModal('afternoon')" id="afternoonLeaveBtn" class="checkin-btn w-full bg-gray-200 hover:bg-gray-300 text-gray-600 px-2 py-1.5 rounded-lg text-sm font-medium flex items-center justify-center gap-1.5"><i class="fas fa-umbrella-beach"></i> 请假</button>
+                        </div>
+                    </div>
+                    <!-- 晚上 -->
+                    <div id="eveningCard" class="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl p-4 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-bold text-dopamine-purple flex items-center gap-1"><i class="fas fa-moon"></i> 晚上</h3>
+                            <span class="text-xs text-dopamine-purple/70">🌙 18:00-23:00</span>
+                        </div>
+                        <div class="text-xs text-purple-600/70 bg-purple-50 rounded-lg px-2 py-1 mb-2">⏰ 19:30前上班为合格</div>
+                        <div class="leave-tag items-center gap-1.5 mb-2 bg-gray-100 rounded-lg px-2 py-1.5">
+                            <i class="fas fa-umbrella-beach text-gray-400 text-xs"></i>
+                            <span id="eveningLeaveTag" class="text-xs text-gray-500 font-medium">请假中</span>
+                        </div>
+                        <div id="eveningCheckinBadge" class="flex gap-1.5 mb-2 flex-wrap">
+                            <span id="eveningInBadge" class="text-xs px-2 py-0.5 rounded-full badge-pending">上班 —</span>
+                            <span id="eveningOutBadge" class="text-xs px-2 py-0.5 rounded-full badge-pending">下班 —</span>
+                        </div>
+                        <div class="flex gap-2 mb-2">
+                            <button onclick="workCheckin('evening','in')" id="eveningInBtn" class="checkin-btn flex-1 bg-dopamine-purple text-white px-2 py-1.5 rounded-lg text-sm font-medium"><i class="fas fa-sign-in-alt"></i> 晚上上班</button>
+                            <button onclick="workCheckin('evening','out')" id="eveningOutBtn" class="checkin-btn flex-1 bg-dopamine-pink text-white px-2 py-1.5 rounded-lg text-sm font-medium"><i class="fas fa-sign-out-alt"></i> 晚上下班</button>
+                        </div>
+                        <div class="flex gap-2 mb-2">
+                            <button onclick="openLeaveModal('evening')" id="eveningLeaveBtn" class="checkin-btn w-full bg-gray-200 hover:bg-gray-300 text-gray-600 px-2 py-1.5 rounded-lg text-sm font-medium flex items-center justify-center gap-1.5"><i class="fas fa-umbrella-beach"></i> 请假</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 任务 + 饮食 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 任务管理 -->
+                <div class="bg-white rounded-2xl shadow-colorful p-5 md:p-6 flex flex-col" style="border-right: 4px solid #F9C74F;">
+                    <div class="flex items-center justify-between border-b border-dopamine-yellow/30 pb-3 mb-4">
+                        <div class="flex items-center gap-2"><i class="fas fa-tasks text-dopamine-pink text-xl"></i><h2 class="text-xl font-bold text-gray-800">任务管理</h2><span class="text-xs bg-dopamine-yellow/30 text-dopamine-orange px-2 py-0.5 rounded-full">未完成自动顺延</span></div>
+                        <button id="viewTaskHistoryBtn" class="text-dopamine-pink hover:text-dopamine-orange transition text-sm bg-pink-50 px-2 py-1 rounded-full"><i class="fas fa-history"></i> 历史</button>
+                    </div>
+                    <div class="flex flex-wrap gap-3 mb-5">
+                        <div class="relative flex-1"><i class="fas fa-pen absolute left-3 top-1/2 -translate-y-1/2 text-dopamine-orange/50 text-sm"></i><input id="taskInput" type="text" placeholder="写论文、跑数据..." class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-dopamine-yellow/50 bg-amber-50/30 focus:border-dopamine-orange focus:ring-1 focus:ring-dopamine-orange"></div>
+                        <button onclick="addTask()" class="bg-dopamine-pink hover:bg-dopamine-pink/85 text-white px-5 py-2.5 rounded-xl shadow-sm flex items-center gap-2"><i class="fas fa-plus-circle"></i> 添加任务</button>
+                    </div>
+                    <div class="flex-1 max-h-[340px] overflow-y-auto pr-1"><ul id="taskList" class="space-y-3"></ul><div id="emptyTaskHint" class="text-center text-gray-400 text-sm py-6 hidden">✨ 暂无任务</div></div>
+                </div>
+                <!-- 饮食日记 -->
+                <div class="bg-white rounded-2xl shadow-colorful p-5 md:p-6 flex flex-col" style="border-bottom: 4px solid #43AA8B;">
+                    <div class="flex items-center justify-between border-b border-dopamine-mint/30 pb-3 mb-4">
+                        <div class="flex items-center gap-2"><i class="fas fa-apple-alt text-dopamine-mint text-xl"></i><h2 class="text-xl font-bold text-gray-800">饮食日记</h2><span class="text-xs bg-dopamine-mint/20 text-dopamine-mint px-2 py-0.5 rounded-full">健康生活</span></div>
+                        <button id="viewFoodHistoryBtn" class="text-dopamine-mint hover:text-dopamine-orange transition text-sm bg-green-50 px-2 py-1 rounded-full"><i class="fas fa-history"></i> 历史</button>
+                    </div>
+                    <div class="flex flex-wrap gap-3 mb-5">
+                        <div class="relative flex-1"><i class="fas fa-utensils absolute left-3 top-1/2 -translate-y-1/2 text-dopamine-mint/60 text-sm"></i><input id="foodInput" type="text" placeholder="记录三餐 & 零食..." class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-dopamine-mint/40 bg-green-50/20 focus:border-dopamine-mint focus:ring-1 focus:ring-dopamine-mint"></div>
+                        <button onclick="addFood()" class="bg-dopamine-mint hover:bg-dopamine-mint/80 text-white px-5 py-2.5 rounded-xl shadow-sm flex items-center gap-2"><i class="fas fa-camera"></i> 记录</button>
+                    </div>
+                    <div class="flex-1 max-h-[340px] overflow-y-auto pr-1"><ul id="foodList" class="space-y-2"></ul><div id="emptyFoodHint" class="text-center text-gray-400 text-sm py-6 hidden">还没有饮食记录～</div></div>
+                </div>
+            </div>
+
+            <!-- 统计模块 -->
+            <div class="bg-white rounded-2xl shadow-colorful p-5 md:p-6" style="background: linear-gradient(135deg, #FFF9F0, #FFF5E6);">
+                <div class="flex items-center gap-2 border-b border-dopamine-yellow/40 pb-3 mb-5">
+                    <i class="fas fa-chart-pie text-dopamine-purple text-xl"></i>
+                    <h2 class="text-xl font-bold text-gray-800">学术洞察 · 统计看板</h2>
+                    <span class="text-xs bg-dopamine-lime/30 text-dopamine-mint px-2 py-0.5 rounded-full">实时同步</span>
+                    <span id="statsSyncIndicator" class="text-xs text-dopamine-orange/60 ml-auto"><i class="fas fa-sync-alt"></i> 已同步</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-gradient-to-br from-dopamine-orange/10 to-dopamine-yellow/10 rounded-xl p-4">
+                        <div class="flex items-center gap-2 text-dopamine-orange mb-3"><i class="fas fa-calendar-week"></i><h3 class="font-bold text-lg">本周</h3></div>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between"><span>✅ 完成任务:</span><span id="weekTasks" class="font-bold">0</span></div>
+                            <div class="flex justify-between"><span>⏱️ 专注时长:</span><span id="weekFocus" class="font-bold">0 min</span></div>
+                            <div class="flex justify-between"><span>📅 打卡天数:</span><span id="weekCheckDays" class="font-bold">0 天</span></div>
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-br from-dopamine-mint/10 to-dopamine-sky/10 rounded-xl p-4">
+                        <div class="flex items-center gap-2 text-dopamine-mint mb-3"><i class="fas fa-calendar-alt"></i><h3 class="font-bold text-lg">本月</h3></div>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between"><span>✅ 完成任务:</span><span id="monthTasks" class="font-bold">0</span></div>
+                            <div class="flex justify-between"><span>⏱️ 专注时长:</span><span id="monthFocus" class="font-bold">0 min</span></div>
+                            <div class="flex justify-between"><span>📅 打卡天数:</span><span id="monthCheckDays" class="font-bold">0 天</span></div>
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-br from-dopamine-pink/10 to-dopamine-purple/10 rounded-xl p-4">
+                        <div class="flex items-center gap-2 text-dopamine-purple mb-3"><i class="fas fa-chart-line"></i><h3 class="font-bold text-lg">本年</h3></div>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between"><span>✅ 完成任务:</span><span id="yearTasks" class="font-bold">0</span></div>
+                            <div class="flex justify-between"><span>⏱️ 专注时长:</span><span id="yearFocus" class="font-bold">0 min</span></div>
+                            <div class="flex justify-between"><span>📅 打卡天数:</span><span id="yearCheckDays" class="font-bold">0 天</span></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 每月考勤统计 -->
+                <div class="mt-5 bg-gradient-to-br from-amber-50 to-orange-50 rounded-xl p-4 border border-dopamine-yellow/30">
+                    <div class="flex items-center gap-2 mb-3">
+                        <i class="fas fa-clipboard-list text-dopamine-orange"></i>
+                        <h3 class="font-bold text-gray-800">本月考勤统计</h3>
+                        <span class="text-xs bg-white text-dopamine-orange px-2 py-0.5 rounded-full border border-dopamine-yellow/40">合格 = 准时上班</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3 text-sm">
+                        <div class="bg-white rounded-xl p-3 text-center shadow-sm">
+                            <div class="text-dopamine-orange font-bold text-xl" id="monthMorningQualified">0/0</div>
+                            <div class="text-xs text-gray-500 mt-1"><i class="fas fa-sun text-dopamine-orange"></i> 上午合格天数</div>
+                            <div class="text-xs text-gray-400 mt-0.5">10:00前上班</div>
+                        </div>
+                        <div class="bg-white rounded-xl p-3 text-center shadow-sm">
+                            <div class="text-dopamine-sky font-bold text-xl" id="monthAfternoonQualified">0/0</div>
+                            <div class="text-xs text-gray-500 mt-1"><i class="fas fa-cloud-sun text-dopamine-sky"></i> 下午合格天数</div>
+                            <div class="text-xs text-gray-400 mt-0.5">14:30前上班</div>
+                        </div>
+                        <div class="bg-white rounded-xl p-3 text-center shadow-sm">
+                            <div class="text-dopamine-purple font-bold text-xl" id="monthEveningQualified">0/0</div>
+                            <div class="text-xs text-gray-500 mt-1"><i class="fas fa-moon text-dopamine-purple"></i> 晚上合格天数</div>
+                            <div class="text-xs text-gray-400 mt-0.5">19:30前上班</div>
+                        </div>
+                    </div>
+                    <div class="mt-3 bg-white rounded-xl p-3 flex items-center justify-between shadow-sm">
+                        <span class="text-sm font-bold text-gray-700">📊 本月综合考勤合格率</span>
+                        <span id="monthOverallRate" class="text-lg font-black text-dopamine-orange">—</span>
+                    </div>
+                    <div class="mt-2 bg-gray-50 rounded-xl p-3 flex items-center justify-between border border-gray-100">
+                        <span class="text-sm text-gray-600 flex items-center gap-1.5"><i class="fas fa-umbrella-beach text-gray-400"></i> 本月请假次数（时段数）</span>
+                        <span id="monthLeaveCount" class="text-sm font-bold text-gray-500">0 次</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 日历 -->
+            <div class="bg-white rounded-2xl shadow-colorful p-5 md:p-6">
+                <div class="flex flex-wrap items-center justify-between border-b border-dopamine-yellow/30 pb-2 mb-4">
+                    <div class="flex items-center gap-2"><i class="fas fa-calendar-alt text-dopamine-sky text-xl"></i><h2 class="text-xl font-bold text-gray-800">工作打卡日历</h2><span class="text-xs bg-dopamine-yellow/30 text-dopamine-orange px-2 py-0.5 rounded-full">有打卡的日期高亮✨</span></div>
+                    <div class="flex gap-2 items-center">
+                        <button id="prevMonthBtn" class="bg-dopamine-yellow/30 hover:bg-dopamine-yellow/50 px-2 py-1 rounded-full text-sm"><i class="fas fa-chevron-left"></i> 上月</button>
+                        <span id="calendarYearMonth" class="font-bold text-gray-700"></span>
+                        <button id="nextMonthBtn" class="bg-dopamine-yellow/30 hover:bg-dopamine-yellow/50 px-2 py-1 rounded-full text-sm">下月 <i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+                <div id="calendarContainer" class="w-full"></div>
+            </div>
+
+            <!-- 观心模块 -->
+            <div class="bg-white rounded-2xl shadow-colorful p-5 md:p-6">
+                <div class="flex items-center justify-between border-b border-dopamine-yellow/30 pb-2 mb-4">
+                    <div class="flex items-center gap-2"><i class="fas fa-heart text-dopamine-pink text-xl"></i><h2 class="text-xl font-bold text-gray-800">观心 · 每日自省</h2><span class="text-xs bg-dopamine-pink/20 text-dopamine-pink px-2 py-0.5 rounded-full">向内探索</span></div>
+                    <button id="viewMindHistoryBtn" class="text-dopamine-sky hover:text-dopamine-orange transition text-sm bg-sky-50 px-2 py-1 rounded-full"><i class="fas fa-history"></i> 回顾</button>
+                </div>
+                <div class="space-y-4">
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1"><i class="fas fa-star text-dopamine-yellow"></i> ✨ 今天你最为自己骄傲的一件事是什么？</label><textarea id="bestThing" rows="2" class="w-full p-3 rounded-xl border border-dopamine-yellow/40 bg-amber-50/20 focus:border-dopamine-pink focus:ring-1 focus:ring-dopamine-pink" placeholder="例如：完成了论文初稿、耐心解决了一个bug..."></textarea></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1"><i class="fas fa-seedling text-dopamine-mint"></i> 🌱 明天可以更好的一个小改变是什么？</label><textarea id="improveThing" rows="2" class="w-full p-3 rounded-xl border border-dopamine-mint/40 bg-green-50/20 focus:border-dopamine-pink focus:ring-1 focus:ring-dopamine-pink" placeholder="例如：早睡半小时、减少刷手机时间..."></textarea></div>
+                    <div class="flex justify-end gap-3"><button id="saveMindBtn" class="bg-dopamine-sky hover:bg-dopamine-sky/80 text-white px-5 py-2 rounded-xl shadow-sm flex items-center gap-2"><i class="fas fa-save"></i> 保存今日观心</button><button id="clearMindBtn" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-xl">清空</button></div>
+                    <div id="mindSaveHint" class="text-xs text-dopamine-mint text-right hidden">已保存 ✓</div>
+                </div>
+            </div>
+        </div>
+        <div class="text-center text-gray-400 text-xs mt-8 pt-4 border-t border-dopamine-yellow/30 flex justify-center gap-3"><span><i class="far fa-save"></i> 全自动本地存档</span><span>·</span><span><i class="fas fa-infinity"></i> 未完成任务永不丢失</span><span>·</span><span><i class="far fa-smile"></i> 每日心情陪伴</span></div>
+    </div>
+
+<script>
+// ==================== 数据结构 ====================
+let appData = {
+    tasks: [],
+    focusSessions: [],
+    workRecords: {},
+    foods: [],
+    moodHistory: {},
+    mindRecords: {}
+};
+
+let activeFocusStart = null;
+let currentCalendarYear = new Date().getFullYear();
+let currentCalendarMonth = new Date().getMonth();
+
+// ==================== 工具函数 ====================
+function getTodayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function getNowDateTime() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+}
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function saveData() {
+    appData._lastModified = Date.now();
+    localStorage.setItem("phd_pro_v3", JSON.stringify(appData));
+    // 防抖推送到 Firebase（1.2s 无操作后推送）
+    if (typeof _syncDebounce !== 'undefined') {
+        clearTimeout(_syncDebounce);
+        _syncDebounce = setTimeout(() => { if (!_receiving) _pushToCloud(); }, 1200);
+    }
+}
+function loadData() {
+    const stored = localStorage.getItem("phd_pro_v3");
+    if (stored) { try { appData = JSON.parse(stored); } catch(e) { initDefault(); } }
+    else { initDefault(); }
+    if (!appData.workRecords) appData.workRecords = {};
+    if (!appData.leaveRecords) appData.leaveRecords = {};
+    if (!appData.mindRecords) appData.mindRecords = {};
+    if (!appData.tasks) appData.tasks = [];
+    if (!appData.focusSessions) appData.focusSessions = [];
+    if (!appData.foods) appData.foods = [];
+    if (!appData.moodHistory) appData.moodHistory = {};
+    appData.tasks.forEach((t, idx) => { if (!t.id) t.id = Date.now() + idx; });
+    for (let date in appData.moodHistory) {
+        if (typeof appData.moodHistory[date] === 'string') {
+            appData.moodHistory[date] = [{ mood: appData.moodHistory[date], time: date + ' 00:00:00' }];
+        }
+    }
+    saveData();
+}
+function initDefault() {
+    appData = {
+        tasks: [
+            { id: Date.now()+1, name: "阅读核心文献", status: "未开始", createdAt: Date.now(), completedAt: null },
+            { id: Date.now()+2, name: "数据分析", status: "未开始", createdAt: Date.now(), completedAt: null }
+        ],
+        focusSessions: [], workRecords: {}, leaveRecords: {}, foods: [], moodHistory: {}, mindRecords: {}
+    };
+}
+
+// ==================== 专注模块 ====================
+function getStoredTodayFocusMinutes() {
+    const today = getTodayStr();
+    let total = 0;
+    for (let sess of appData.focusSessions) { if (sess.dateStr === today) total += sess.durationMinutes; }
+    return total;
+}
+function getRealtimeTodayFocusMinutes() {
+    let m = getStoredTodayFocusMinutes();
+    if (activeFocusStart !== null) m += (Date.now() - activeFocusStart) / 60000;
+    return m;
+}
+function updateFocusDisplay() {
+    document.getElementById("todayFocusMinutes").innerText = Math.floor(getRealtimeTodayFocusMinutes());
+}
+function startFocus() {
+    if (activeFocusStart !== null) { alert("已有专注进行中"); return; }
+    activeFocusStart = Date.now();
+    document.getElementById("focusActiveState").innerHTML = '<i class="fas fa-spinner fa-pulse"></i> 🔥 专注进行中...';
+    document.getElementById("focusStatusBadge").classList.add("timer-pulse");
+    updateFocusDisplay();
+}
+function stopFocus() {
+    if (activeFocusStart === null) { alert("没有进行中的专注"); return; }
+    const endTime = Date.now();
+    const minutes = Math.floor((endTime - activeFocusStart) / 60000);
+    if (minutes < 1) { alert("专注时长不足1分钟，未记录"); activeFocusStart = null; document.getElementById("focusActiveState").innerHTML = '⏸️ 暂无进行中的专注'; document.getElementById("focusStatusBadge").classList.remove("timer-pulse"); updateFocusDisplay(); return; }
+    const startDate = new Date(activeFocusStart);
+    const dateStr = `${startDate.getFullYear()}-${String(startDate.getMonth()+1).padStart(2,'0')}-${String(startDate.getDate()).padStart(2,'0')}`;
+    appData.focusSessions.push({ startTimestamp: activeFocusStart, endTimestamp: endTime, durationMinutes: minutes, dateStr, startTimeStr: new Date(activeFocusStart).toLocaleString(), endTimeStr: new Date(endTime).toLocaleString() });
+    saveData();
+    activeFocusStart = null;
+    document.getElementById("focusActiveState").innerHTML = '⏸️ 暂无进行中的专注';
+    document.getElementById("focusStatusBadge").classList.remove("timer-pulse");
+    updateFocusDisplay();
+    updateStatistics();
+}
+
+// ==================== 工作打卡模块（上班/下班打卡 + 合格判断） ====================
+// 合格标准：上午10:00前上班、下午14:30前上班、晚上19:30前上班
+const CHECKIN_DEADLINE = {
+    morning:   { h: 10, m: 0 },
+    afternoon: { h: 14, m: 30 },
+    evening:   { h: 19, m: 30 }
+};
+const PERIOD_NAMES = { morning: '上午', afternoon: '下午', evening: '晚上' };
+
+function ensureWorkRecordForToday() {
+    const today = getTodayStr();
+    if (!appData.workRecords[today]) appData.workRecords[today] = { morning: [], afternoon: [], evening: [] };
+    // 兼容：确保每条记录有 checkin 字段
+    ['morning','afternoon','evening'].forEach(p => {
+        if (!appData.workRecords[today][p]) appData.workRecords[today][p] = [];
+    });
+    return appData.workRecords[today];
+}
+
+// 判断某时间戳上班是否合格
+function isQualifiedCheckin(period, timestamp) {
+    const d = new Date(timestamp);
+    const deadline = CHECKIN_DEADLINE[period];
+    return (d.getHours() < deadline.h) || (d.getHours() === deadline.h && d.getMinutes() === 0 && d.getSeconds() === 0)
+        || (d.getHours() === deadline.h && d.getMinutes() === 0);
+    // 严格：上班时刻 <= deadline
+}
+function isQualifiedCheckinStrict(period, timestamp) {
+    const d = new Date(timestamp);
+    const deadline = CHECKIN_DEADLINE[period];
+    const totalMinutes = d.getHours() * 60 + d.getMinutes();
+    const deadlineMinutes = deadline.h * 60 + deadline.m;
+    return totalMinutes <= deadlineMinutes;
+}
+
+// ==================== 请假模块 ====================
+let _leavePendingPeriod = null;
+
+function getTodayLeave(period) {
+    const today = getTodayStr();
+    if (!appData.leaveRecords[today]) return null;
+    return appData.leaveRecords[today][period] || null;
+}
+
+function openLeaveModal(period) {
+    _leavePendingPeriod = period;
+    const names = { morning: '🌅 上午', afternoon: '☕ 下午', evening: '🌙 晚上' };
+    document.getElementById('leavePeriodLabel').innerText = `时段：${names[period]}`;
+    const existing = getTodayLeave(period);
+    document.getElementById('leaveReasonInput').value = existing ? (existing.reason || '') : '';
+    const cancelRow = document.getElementById('leaveCancelLeaveRow');
+    if (existing) {
+        cancelRow.classList.remove('hidden');
+    } else {
+        cancelRow.classList.add('hidden');
+    }
+    document.getElementById('leaveModal').classList.add('active');
+}
+
+function closeLeaveModal() {
+    document.getElementById('leaveModal').classList.remove('active');
+    _leavePendingPeriod = null;
+}
+
+function confirmLeave() {
+    if (!_leavePendingPeriod) return;
+    const reason = document.getElementById('leaveReasonInput').value.trim();
+    const today = getTodayStr();
+    if (!appData.leaveRecords[today]) appData.leaveRecords[today] = {};
+    appData.leaveRecords[today][_leavePendingPeriod] = {
+        reason: reason,
+        createdAt: getNowDateTime()
+    };
+    saveData();
+    closeLeaveModal();
+    renderWorkCheckDisplay();
+    updateStatistics();
+}
+
+function cancelLeave() {
+    if (!_leavePendingPeriod) return;
+    const today = getTodayStr();
+    if (appData.leaveRecords[today]) {
+        delete appData.leaveRecords[today][_leavePendingPeriod];
+        if (Object.keys(appData.leaveRecords[today]).length === 0) {
+            delete appData.leaveRecords[today];
+        }
+    }
+    saveData();
+    closeLeaveModal();
+    renderWorkCheckDisplay();
+    updateStatistics();
+}
+
+// 新打卡函数：workCheckin(period, 'in'|'out')
+function workCheckin(period, type) {
+    // 请假状态下禁止上班打卡
+    if (type === 'in' && getTodayLeave(period)) {
+        alert(`${PERIOD_NAMES[period]}已请假，如需上班请先撤销请假`);
+        return;
+    }
+    const dayRecord = ensureWorkRecordForToday();
+    const segs = dayRecord[period];
+    const now = Date.now();
+    const nowStr = getNowDateTime();
+
+    if (type === 'in') {
+        // 若已有进行中的段（已上班未下班），提示
+        if (segs.find(s => s.end === null)) {
+            alert(`${PERIOD_NAMES[period]}已有进行中的上班记录，请先下班打卡`);
+            return;
+        }
+        const qualified = isQualifiedCheckinStrict(period, now);
+        segs.push({
+            start: now, end: null,
+            startTimeStr: nowStr, endTimeStr: null,
+            duration: 0,
+            qualified: qualified   // 上班是否合格
+        });
+        saveData();
+    } else {
+        // 下班打卡
+        const idx = segs.findIndex(s => s.end === null);
+        if (idx === -1) { alert(`${PERIOD_NAMES[period]}没有进行中的上班记录，请先上班打卡`); return; }
+        segs[idx].end = now;
+        segs[idx].endTimeStr = nowStr;
+        segs[idx].duration = Math.floor((now - segs[idx].start) / 60000);
+        saveData();
+    }
+    renderWorkCheckDisplay();
+    renderCalendar();
+    updateStatistics();
+}
+
+// 兼容旧版 workCheck（历史数据）
+function workCheck(period, action) {
+    workCheckin(period, action === 'start' ? 'in' : 'out');
+}
+
+function computePeriodTotalMinutes(periodRecords) {
+    let total = 0;
+    if (!periodRecords) return 0;
+    for (let seg of periodRecords) {
+        if (seg.end !== null) total += (seg.duration || 0);
+        else total += Math.floor((Date.now() - seg.start) / 60000);
+    }
+    return total;
+}
+
+function renderWorkCheckDisplay() {
+    const today = getTodayStr();
+    const records = appData.workRecords[today] || { morning: [], afternoon: [], evening: [] };
+    const allPeriods = ['morning', 'afternoon', 'evening'];
+
+    allPeriods.forEach(p => {
+        const segs = records[p] || [];
+        const active = segs.find(s => s.end === null);
+        const card = document.getElementById(`${p}Card`);
+
+        // 打卡状态徽章
+        const inBadge = document.getElementById(`${p}InBadge`);
+        const outBadge = document.getElementById(`${p}OutBadge`);
+        const inBtn = document.getElementById(`${p}InBtn`);
+        const outBtn = document.getElementById(`${p}OutBtn`);
+
+        if (inBadge && outBadge) {
+            if (segs.length === 0) {
+                // 未打卡
+                inBadge.className = 'text-xs px-2 py-0.5 rounded-full badge-pending';
+                inBadge.innerText = '上班 —';
+                outBadge.className = 'text-xs px-2 py-0.5 rounded-full badge-pending';
+                outBadge.innerText = '下班 —';
+            } else {
+                // 取最近一段的上班记录
+                const lastSeg = segs[segs.length - 1];
+                const timeIn = lastSeg.startTimeStr ? lastSeg.startTimeStr.substring(11, 16) : '?';
+                if (lastSeg.qualified === true) {
+                    inBadge.className = 'text-xs px-2 py-0.5 rounded-full badge-qualified';
+                    inBadge.innerText = `✅ 上班 ${timeIn} (合格)`;
+                } else if (lastSeg.qualified === false) {
+                    inBadge.className = 'text-xs px-2 py-0.5 rounded-full badge-late';
+                    inBadge.innerText = `⚠️ 上班 ${timeIn} (迟到)`;
+                } else {
+                    inBadge.className = 'text-xs px-2 py-0.5 rounded-full badge-done';
+                    inBadge.innerText = `🕐 上班 ${timeIn}`;
+                }
+
+                if (lastSeg.end !== null) {
+                    const timeOut = lastSeg.endTimeStr ? lastSeg.endTimeStr.substring(11, 16) : '?';
+                    outBadge.className = 'text-xs px-2 py-0.5 rounded-full badge-done';
+                    outBadge.innerText = `🚪 下班 ${timeOut}`;
+                } else {
+                    outBadge.className = 'text-xs px-2 py-0.5 rounded-full badge-pending';
+                    outBadge.innerText = '下班 —';
+                }
+            }
+        }
+
+        // 按钮状态：已上班未下班时禁用上班按钮；未上班时禁用下班按钮
+        if (inBtn && outBtn) {
+            const onLeave = !!getTodayLeave(p);
+            if (onLeave) {
+                // 请假状态：上班按钮灰色禁用
+                inBtn.disabled = true;
+                inBtn.classList.add('opacity-40', 'cursor-not-allowed', 'grayscale');
+                outBtn.disabled = true;
+                outBtn.classList.add('opacity-40', 'cursor-not-allowed', 'grayscale');
+            } else if (active) {
+                // 进行中，禁用上班按钮
+                inBtn.disabled = true;
+                inBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                inBtn.classList.remove('grayscale');
+                outBtn.disabled = false;
+                outBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'grayscale');
+            } else {
+                inBtn.disabled = false;
+                inBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'grayscale', 'opacity-40');
+                outBtn.disabled = true;
+                outBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                outBtn.classList.remove('grayscale', 'opacity-40');
+            }
+        }
+
+        // 请假卡片外观 & 请假标签
+        const leaveInfo = getTodayLeave(p);
+        const leaveTagEl = document.getElementById(`${p}LeaveTag`);
+        const leaveTagRow = leaveTagEl ? leaveTagEl.closest('.leave-tag') : null;
+        const leaveBtnEl = document.getElementById(`${p}LeaveBtn`);
+        if (card) {
+            if (leaveInfo) {
+                card.classList.add('on-leave-card');
+                card.style.outline = '2px dashed #d1d5db';
+            } else {
+                card.classList.remove('on-leave-card');
+                card.style.outline = '';
+            }
+        }
+        if (leaveTagRow) {
+            if (leaveInfo) {
+                leaveTagRow.style.display = 'flex';
+                if (leaveTagEl) {
+                    leaveTagEl.innerText = leaveInfo.reason ? `请假中：${leaveInfo.reason}` : '请假中';
+                }
+            } else {
+                leaveTagRow.style.display = 'none';
+            }
+        }
+        if (leaveBtnEl) {
+            if (leaveInfo) {
+                leaveBtnEl.innerHTML = '<i class="fas fa-undo-alt"></i> 撤销请假';
+                leaveBtnEl.classList.add('bg-red-100', 'text-red-500', 'hover:bg-red-200');
+                leaveBtnEl.classList.remove('bg-gray-200', 'text-gray-600', 'hover:bg-gray-300');
+            } else {
+                leaveBtnEl.innerHTML = '<i class="fas fa-umbrella-beach"></i> 请假';
+                leaveBtnEl.classList.remove('bg-red-100', 'text-red-500', 'hover:bg-red-200');
+                leaveBtnEl.classList.add('bg-gray-200', 'text-gray-600', 'hover:bg-gray-300');
+            }
+        }
+
+        // 顶部总览：显示打卡时间
+        const accumSpan = document.getElementById(`${p}Accum`);
+        if (accumSpan) {
+            const leaveRec = getTodayLeave(p);
+            if (leaveRec) {
+                accumSpan.innerText = '请假';
+            } else if (segs.length === 0) {
+                accumSpan.innerText = '未打卡';
+            } else {
+                const lastSeg = segs[segs.length - 1];
+                const timeIn = lastSeg.startTimeStr ? lastSeg.startTimeStr.substring(11, 16) : '?';
+                accumSpan.innerText = timeIn;
+            }
+        }
+    });
+
+    // 今日合计：已打卡时段数
+    const totalAccum = document.getElementById('totalWorkAccum');
+    if (totalAccum) {
+        const checkedCount = allPeriods.filter(p => (records[p] || []).length > 0).length;
+        totalAccum.innerText = `${checkedCount}/3 时段`;
+    }
+}
+
+function showWorkCheckHistory() {
+    const container = document.getElementById("workCheckHistoryList");
+    const entries = Object.entries(appData.workRecords);
+    if (entries.length === 0) { container.innerHTML = '<div class="text-center text-gray-400 py-4">暂无工作打卡记录</div>'; }
+    else {
+        entries.sort((a,b) => b[0].localeCompare(a[0]));
+        let html = '';
+        for (let [date, day] of entries) {
+            let dayTotal = 0;
+            html += `<div class="bg-gradient-to-r from-purple-50 to-white p-3 rounded-xl border-l-4 border-dopamine-purple mb-2"><div class="font-bold text-gray-700 text-base">📅 ${date}</div>`;
+            for (let period of ['morning','afternoon','evening']) {
+                const segs = day[period] || [];
+                const periodName = {morning:'🌅 上午',afternoon:'☕ 下午',evening:'🌙 晚上'}[period];
+                // 请假记录
+                const leaveInfo = (appData.leaveRecords[date] || {})[period];
+                if (leaveInfo) {
+                    html += `<div class="mt-2 text-sm font-semibold text-gray-400 flex items-center gap-1"><i class="fas fa-umbrella-beach"></i> ${periodName} <span class="badge-leave text-xs px-2 py-0.5 rounded-full ml-1">请假</span>${leaveInfo.reason ? `<span class="text-xs text-gray-400 ml-1">· ${escapeHtml(leaveInfo.reason)}</span>` : ''}</div>`;
+                    continue;
+                }
+                if (segs.length === 0) continue;
+                const periodTotal = segs.reduce((s, seg) => s + (seg.duration || 0), 0);
+                dayTotal += periodTotal;
+                html += `<div class="mt-2 text-sm font-semibold text-dopamine-orange">${periodName} · 累计 ${periodTotal} 分钟</div>`;
+                segs.forEach((seg, idx) => {
+                    const dur = seg.end !== null ? `${seg.duration||0} 分钟` : '<span class="text-green-500">进行中</span>';
+                    const qualBadge = seg.qualified === true ? '<span class="text-green-600 font-bold">✅ 合格</span>'
+                        : seg.qualified === false ? '<span class="text-red-500 font-bold">⚠️ 迟到</span>' : '';
+                    html += `<div class="text-xs text-gray-600 ml-4 flex items-center gap-1"><span class="text-gray-400">段${idx+1}:</span><span class="font-mono">${seg.startTimeStr||'?'}</span><span>→</span><span class="font-mono">${seg.endTimeStr||'未结束'}</span><span class="font-bold ml-1">(${dur})</span>${qualBadge}</div>`;
+                });
+            }
+            html += `<div class="mt-2 text-sm font-bold text-dopamine-purple border-t border-purple-100 pt-1">📊 当日总计: ${dayTotal} 分钟</div></div>`;
+        }
+        container.innerHTML = html;
+    }
+    document.getElementById("workCheckHistoryModal").classList.add("active");
+}
+
+// ==================== 任务管理（已完成划线显示） ====================
+function addTask() {
+    const input = document.getElementById("taskInput");
+    const name = input.value.trim();
+    if (!name) return;
+    appData.tasks.push({ id: Date.now(), name, status: "未开始", createdAt: Date.now(), completedAt: null });
+    saveData(); input.value = ""; renderTasks(); updateStatistics();
+}
+function changeTaskStatus(id) {
+    const task = appData.tasks.find(t => t.id === id);
+    if (!task) return;
+    const statuses = ["未开始", "进行中", "已完成"];
+    task.status = statuses[(statuses.indexOf(task.status) + 1) % statuses.length];
+    task.completedAt = task.status === "已完成" ? Date.now() : null;
+    saveData(); renderTasks(); updateStatistics();
+}
+function deleteTask(id) {
+    if (!confirm("确定删除此任务？")) return;
+    appData.tasks = appData.tasks.filter(t => t.id !== id);
+    saveData(); renderTasks(); updateStatistics();
+}
+function renderTasks() {
+    const container = document.getElementById("taskList");
+    const emptyHint = document.getElementById("emptyTaskHint");
+
+    if (appData.tasks.length === 0) {
+        container.innerHTML = "";
+        emptyHint?.classList.remove("hidden");
+        return;
+    }
+    emptyHint?.classList.add("hidden");
+    container.innerHTML = "";
+
+    // 排序：未完成在前，已完成在后
+    const sorted = [...appData.tasks].sort((a, b) => {
+        const order = { "进行中": 0, "未开始": 1, "已完成": 2 };
+        return (order[a.status] ?? 1) - (order[b.status] ?? 1);
+    });
+
+    const statusConfig = {
+        "未开始": {
+            badgeColor: "bg-gray-100 text-gray-500 border border-gray-200",
+            icon: "far fa-circle",
+            border: "border-gray-300",
+            bgGrad: "from-gray-50/30 to-white"
+        },
+        "进行中": {
+            badgeColor: "bg-dopamine-yellow/20 text-dopamine-orange border border-dopamine-yellow/40",
+            icon: "fas fa-spinner fa-pulse",
+            border: "border-dopamine-yellow",
+            bgGrad: "from-amber-50/40 to-white"
+        },
+        "已完成": {
+            badgeColor: "bg-dopamine-mint/15 text-dopamine-mint border border-dopamine-mint/30",
+            icon: "fas fa-check-circle",
+            border: "border-dopamine-mint/50",
+            bgGrad: "from-green-50/20 to-gray-50/30"
+        }
+    };
+
+    sorted.forEach(task => {
+        const cfg = statusConfig[task.status] || statusConfig["未开始"];
+        const isCompleted = task.status === "已完成";
+        const li = document.createElement("li");
+        li.className = `flex justify-between items-center p-3 rounded-xl border-l-4 ${cfg.border} shadow-sm bg-gradient-to-r ${cfg.bgGrad} ${isCompleted ? 'opacity-70' : ''}`;
+        li.innerHTML = `
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+                <button onclick="changeTaskStatus(${task.id})" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${cfg.badgeColor} hover:opacity-80 flex items-center gap-1 shrink-0 transition" title="点击切换状态">
+                    <i class="${cfg.icon}"></i> ${task.status}
+                </button>
+                <span class="text-sm font-medium truncate ${isCompleted ? 'task-completed-text' : 'text-gray-800'}">${escapeHtml(task.name)}</span>
+            </div>
+            <div class="flex gap-1 shrink-0 ml-2">
+                <button onclick="changeTaskStatus(${task.id})" title="切换状态" class="text-dopamine-mint hover:text-dopamine-orange w-7 h-7 flex items-center justify-center rounded-full bg-white shadow-sm transition"><i class="fas fa-exchange-alt text-xs"></i></button>
+                <button onclick="deleteTask(${task.id})" title="删除" class="text-gray-400 hover:text-dopamine-pink w-7 h-7 flex items-center justify-center rounded-full bg-white shadow-sm transition"><i class="fas fa-times text-xs"></i></button>
+            </div>
+        `;
+        container.appendChild(li);
+    });
+}
+function showTaskHistory() {
+    const container = document.getElementById("taskHistoryList");
+    const completed = appData.tasks.filter(t => t.status === "已完成");
+    if (completed.length === 0) { container.innerHTML = '<div class="text-center text-gray-400 py-4">暂无已完成任务</div>'; }
+    else {
+        const sorted = [...completed].sort((a,b) => (b.completedAt||0) - (a.completedAt||0));
+        let html = '';
+        sorted.forEach(t => {
+            const d = t.completedAt ? new Date(t.completedAt).toLocaleString() : '未知';
+            html += `<div class="bg-gradient-to-r from-pink-50 to-white p-3 rounded-xl border-l-4 border-dopamine-pink"><div class="flex justify-between items-center"><span class="text-sm font-medium">✅ ${escapeHtml(t.name)}</span><span class="text-xs text-gray-400">${d}</span></div></div>`;
+        });
+        container.innerHTML = html;
+    }
+    document.getElementById("taskHistoryModal").classList.add("active");
+}
+
+// ==================== 饮食日记 ====================
+function addFood() {
+    const f = document.getElementById("foodInput").value.trim();
+    if (!f) return;
+    appData.foods.push({ text: f, fullDateTime: getNowDateTime(), dateStr: getTodayStr() });
+    saveData(); document.getElementById("foodInput").value = ""; renderFoods();
+}
+function deleteFood(index) {
+    if (confirm("删除这条饮食记录？")) { appData.foods.splice(index,1); saveData(); renderFoods(); }
+}
+function renderFoods() {
+    const container = document.getElementById("foodList");
+    const emptyHint = document.getElementById("emptyFoodHint");
+    if (!appData.foods.length) { container.innerHTML = ""; emptyHint?.classList.remove("hidden"); return; }
+    emptyHint?.classList.add("hidden");
+    container.innerHTML = "";
+    const today = getTodayStr();
+    const todayFoods = appData.foods.map((item, idx) => ({...item, originalIndex: idx})).filter(item => (item.dateStr || item.fullDateTime?.substring(0,10)) === today);
+    if (todayFoods.length === 0) { container.innerHTML = '<div class="text-center text-gray-400 text-sm py-3">今日暂无记录，点击"历史"查看所有</div>'; return; }
+    todayFoods.forEach(item => {
+        const li = document.createElement("li");
+        li.className = "flex justify-between items-center bg-gradient-to-r from-green-50/40 to-white p-3 rounded-xl border-l-4 border-dopamine-mint shadow-sm";
+        li.innerHTML = `<div class="min-w-0 flex-1"><span class="text-sm font-medium">🍽️ ${escapeHtml(item.text)}</span><span class="text-xs text-gray-400 ml-2">${item.fullDateTime}</span></div><button class="text-gray-400 hover:text-dopamine-pink bg-white rounded-full w-7 h-7 flex items-center justify-center shadow-sm shrink-0 ml-2" onclick="deleteFood(${item.originalIndex})"><i class="fas fa-times"></i></button>`;
+        container.appendChild(li);
+    });
+}
+function showFoodHistory() {
+    const container = document.getElementById("foodHistoryList");
+    if (appData.foods.length === 0) { container.innerHTML = '<div class="text-center text-gray-400 py-4">暂无饮食记录</div>'; }
+    else {
+        const reversed = [...appData.foods].reverse();
+        let html = '', currentDate = '';
+        reversed.forEach(item => {
+            const d = item.dateStr || item.fullDateTime?.substring(0,10) || '未知';
+            if (d !== currentDate) { currentDate = d; html += `<div class="font-bold text-gray-600 text-sm mt-2">📅 ${currentDate}</div>`; }
+            html += `<div class="bg-gradient-to-r from-green-50 to-white p-2.5 rounded-xl border-l-4 border-dopamine-mint"><span class="text-sm font-medium">🍽️ ${escapeHtml(item.text)}</span><span class="text-xs text-gray-400 ml-2">${item.fullDateTime}</span></div>`;
+        });
+        container.innerHTML = html;
+    }
+    document.getElementById("foodHistoryModal").classList.add("active");
+}
+
+// ==================== 心情模块 ====================
+function setMood(mood) {
+    const today = getTodayStr();
+    if (!appData.moodHistory[today]) appData.moodHistory[today] = [];
+    if (!Array.isArray(appData.moodHistory[today])) appData.moodHistory[today] = [{ mood: appData.moodHistory[today], time: today + ' 00:00:00' }];
+    appData.moodHistory[today].push({ mood, time: getNowDateTime() });
+    saveData(); updateMoodUI();
+}
+function updateMoodUI() {
+    const today = getTodayStr();
+    let todayMoods = appData.moodHistory[today] || [];
+    if (!Array.isArray(todayMoods)) todayMoods = [{ mood: todayMoods }];
+    document.querySelectorAll('.mood-emoji').forEach(el => el.classList.remove('mood-active'));
+    const hintDiv = document.getElementById("moodHint");
+    if (todayMoods.length > 0) {
+        const lastMood = todayMoods[todayMoods.length - 1].mood;
+        const el = document.querySelector(`[data-mood="${lastMood}"]`);
+        if (el) el.classList.add('mood-active');
+        hintDiv.innerText = { happy: "😊 开心！继续保持", neutral: "😐 平静也是一种力量", sad: "😔 辛苦了，明天会更好" }[lastMood] || '';
+    } else { hintDiv.innerText = ''; }
+}
+function showMoodHistory() {
+    const container = document.getElementById("moodHistoryList");
+    const entries = Object.entries(appData.moodHistory);
+    if (entries.length === 0) { container.innerHTML = '<div class="text-center text-gray-400 py-4">暂无心情记录</div>'; }
+    else {
+        entries.sort((a,b) => b[0].localeCompare(a[0]));
+        const moodEmojis = { happy: '😊 开心', neutral: '😐 平静', sad: '😔 低落' };
+        let html = '';
+        entries.forEach(([date, moods]) => {
+            html += `<div class="bg-gradient-to-r from-yellow-50 to-white p-3 rounded-xl border-l-4 border-dopamine-yellow"><div class="font-bold text-gray-700">📅 ${date}</div>`;
+            (Array.isArray(moods) ? moods : [{mood: moods, time:''}]).forEach(m => {
+                html += `<div class="text-sm ml-3 mt-0.5">${moodEmojis[m.mood]||'❓ '+m.mood} <span class="text-xs text-gray-400 ml-1">${m.time||''}</span></div>`;
+            });
+            html += `</div>`;
+        });
+        container.innerHTML = html;
+    }
+    document.getElementById("moodHistoryModal").classList.add("active");
+}
+
+// ==================== 统计模块（实时同步 · 三方联动） ====================
+function updateStatistics() {
+    const now = new Date();
+    const weekStart = new Date(now);
+    const dow = weekStart.getDay() === 0 ? 6 : weekStart.getDay() - 1;
+    weekStart.setDate(weekStart.getDate() - dow);
+    weekStart.setHours(0,0,0,0);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const yearStart = new Date(now.getFullYear(), 0, 1);
+    function dateStrToDate(s) { const p=s.split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
+    function inRange(s, start) { const d=dateStrToDate(s); d.setHours(0,0,0,0); return d>=start && d<=now; }
+
+    let wT=0,mT=0,yT=0;
+    appData.tasks.forEach(t => {
+        if (t.status==="已完成" && t.completedAt) {
+            const cd = new Date(t.completedAt);
+            if (cd>=weekStart) wT++;
+            if (cd>=monthStart) mT++;
+            if (cd>=yearStart) yT++;
+        }
+    });
+
+    let wF=0,mF=0,yF=0;
+    appData.focusSessions.forEach(s => {
+        if (inRange(s.dateStr, weekStart)) wF += s.durationMinutes;
+        if (inRange(s.dateStr, monthStart)) mF += s.durationMinutes;
+        if (inRange(s.dateStr, yearStart)) yF += s.durationMinutes;
+    });
+    if (activeFocusStart !== null) {
+        const am = Math.floor((Date.now()-activeFocusStart)/60000);
+        wF+=am; mF+=am; yF+=am;
+    }
+
+    let wD=0,mD=0,yD=0;
+    Object.keys(appData.workRecords).forEach(ds => {
+        const day = appData.workRecords[ds];
+        if (!['morning','afternoon','evening'].some(p => (day[p]||[]).length>0)) return;
+        if (inRange(ds, weekStart)) wD++;
+        if (inRange(ds, monthStart)) mD++;
+        if (inRange(ds, yearStart)) yD++;
+    });
+
+    document.getElementById("weekTasks").innerText = wT;
+    document.getElementById("weekFocus").innerText = wF + " min";
+    document.getElementById("weekCheckDays").innerText = wD + " 天";
+    document.getElementById("monthTasks").innerText = mT;
+    document.getElementById("monthFocus").innerText = mF + " min";
+    document.getElementById("monthCheckDays").innerText = mD + " 天";
+    document.getElementById("yearTasks").innerText = yT;
+    document.getElementById("yearFocus").innerText = yF + " min";
+    document.getElementById("yearCheckDays").innerText = yD + " 天";
+
+    // ── 每月考勤统计（合格判断 + 请假）──
+    const thisYear = now.getFullYear(), thisMonth = now.getMonth();
+    const periods = ['morning', 'afternoon', 'evening'];
+    const qualifiedCounts = { morning: 0, afternoon: 0, evening: 0 };
+    const totalCounts = { morning: 0, afternoon: 0, evening: 0 };
+    const leaveCounts = { morning: 0, afternoon: 0, evening: 0 };
+    let overallQualified = 0, overallTotal = 0, overallLeave = 0;
+
+    Object.keys(appData.workRecords).forEach(ds => {
+        const d = dateStrToDate(ds);
+        if (d.getFullYear() !== thisYear || d.getMonth() !== thisMonth) return;
+        const day = appData.workRecords[ds];
+        periods.forEach(p => {
+            const segs = (day[p] || []).filter(s => s.start);
+            if (segs.length === 0) return;
+            totalCounts[p]++;
+            overallTotal++;
+            const firstSeg = segs[0];
+            const qual = firstSeg.qualified !== undefined
+                ? firstSeg.qualified
+                : isQualifiedCheckinStrict(p, firstSeg.start);
+            if (qual) { qualifiedCounts[p]++; overallQualified++; }
+        });
+    });
+    // 统计请假天数（不重复计入打卡总数）
+    Object.keys(appData.leaveRecords || {}).forEach(ds => {
+        const d = dateStrToDate(ds);
+        if (d.getFullYear() !== thisYear || d.getMonth() !== thisMonth) return;
+        const dayLeave = appData.leaveRecords[ds];
+        periods.forEach(p => {
+            if (dayLeave[p]) { leaveCounts[p]++; overallLeave++; }
+        });
+    });
+
+    const elMorning = document.getElementById('monthMorningQualified');
+    const elAfternoon = document.getElementById('monthAfternoonQualified');
+    const elEvening = document.getElementById('monthEveningQualified');
+    const elRate = document.getElementById('monthOverallRate');
+    const elLeave = document.getElementById('monthLeaveCount');
+
+    if (elMorning) elMorning.innerText = `${qualifiedCounts.morning}/${totalCounts.morning}`;
+    if (elAfternoon) elAfternoon.innerText = `${qualifiedCounts.afternoon}/${totalCounts.afternoon}`;
+    if (elEvening) elEvening.innerText = `${qualifiedCounts.evening}/${totalCounts.evening}`;
+    if (elLeave) elLeave.innerText = `${overallLeave} 次`;
+    if (elRate) {
+        if (overallTotal === 0) {
+            elRate.innerText = '—';
+        } else {
+            const rate = Math.round(overallQualified / overallTotal * 100);
+            elRate.innerText = `${rate}% (${overallQualified}/${overallTotal})`;
+            elRate.style.color = rate >= 80 ? '#43AA8B' : rate >= 60 ? '#F9C74F' : '#FF6B8B';
+        }
+    }
+
+    const ind = document.getElementById("statsSyncIndicator");
+    if (ind) ind.innerHTML = `<i class="fas fa-sync-alt ${activeFocusStart?'fa-spin':''}"></i> ${activeFocusStart?'实时同步中':'已同步'}`;
+}
+
+// ==================== 法定节假日数据（2025-2026） ====================
+const CN_HOLIDAYS = {
+    // 2025年
+    "2025-01-01":"元旦","2025-01-02":"元旦","2025-01-03":"元旦",
+    "2025-01-28":"春节","2025-01-29":"春节","2025-01-30":"春节",
+    "2025-01-31":"春节","2025-02-01":"春节","2025-02-02":"春节","2025-02-03":"春节","2025-02-04":"春节",
+    "2025-04-04":"清明节","2025-04-05":"清明节","2025-04-06":"清明节",
+    "2025-05-01":"劳动节","2025-05-02":"劳动节","2025-05-03":"劳动节","2025-05-04":"劳动节","2025-05-05":"劳动节",
+    "2025-05-31":"端午节","2025-06-01":"端午节","2025-06-02":"端午节",
+    "2025-10-01":"国庆节","2025-10-02":"国庆节","2025-10-03":"国庆节",
+    "2025-10-04":"国庆节","2025-10-05":"国庆节","2025-10-06":"国庆节","2025-10-07":"国庆节","2025-10-08":"国庆节",
+    // 2026年（预计）
+    "2026-01-01":"元旦","2026-01-02":"元旦","2026-01-03":"元旦",
+    "2026-02-17":"春节","2026-02-18":"春节","2026-02-19":"春节",
+    "2026-02-20":"春节","2026-02-21":"春节","2026-02-22":"春节","2026-02-23":"春节","2026-02-24":"春节",
+    "2026-04-05":"清明节","2026-04-06":"清明节",
+    "2026-05-01":"劳动节","2026-05-02":"劳动节","2026-05-03":"劳动节","2026-05-04":"劳动节","2026-05-05":"劳动节",
+    "2026-06-19":"端午节","2026-06-20":"端午节","2026-06-21":"端午节",
+    "2026-09-25":"中秋节","2026-09-26":"中秋节","2026-09-27":"中秋节",
+    "2026-10-01":"国庆节","2026-10-02":"国庆节","2026-10-03":"国庆节",
+    "2026-10-04":"国庆节","2026-10-05":"国庆节","2026-10-06":"国庆节","2026-10-07":"国庆节","2026-10-08":"国庆节",
+};
+
+// ==================== 日历 ====================
+function renderCalendar() {
+    const year = currentCalendarYear, month = currentCalendarMonth;
+    const startWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month+1, 0).getDate();
+    const weekdays = ['日','一','二','三','四','五','六'];
+    let html = `<div class="grid grid-cols-7 gap-1 text-center text-sm text-gray-500 mb-1">`;
+    weekdays.forEach((d, i) => {
+        const isWeekend = (i === 0 || i === 6);
+        html += `<div class="font-medium${isWeekend ? ' text-orange-400' : ''}">${d}</div>`;
+    });
+    html += `</div><div class="grid grid-cols-7 gap-1">`;
+    for (let i = 0; i < startWeekday; i++) html += `<div class="h-10 w-full"></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dd = appData.workRecords[ds];
+        const hasCheck = dd && ['morning','afternoon','evening'].some(p => (dd[p]||[]).length > 0);
+        const isToday = (d === new Date().getDate() && month === new Date().getMonth() && year === new Date().getFullYear());
+        const holidayName = CN_HOLIDAYS[ds];
+        const dayOfWeek = new Date(year, month, d).getDay();
+        const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+        let cls = 'calendar-day h-10 w-full flex flex-col items-center justify-center text-sm cursor-default rounded-lg ';
+        if (hasCheck) cls += 'has-check ';
+        if (isToday) cls += 'today ';
+        if (holidayName) cls += 'holiday ';
+        else if (isWeekend) cls += 'weekend ';
+        const titleAttr = holidayName ? `title="${holidayName}"` : `title="${ds}"`;
+        const labelHtml = holidayName ? `<span class="holiday-label">${holidayName}</span>` : '';
+        html += `<div class="${cls}" ${titleAttr}><span>${d}</span>${labelHtml}</div>`;
+    }
+    html += `</div>`;
+    // 图例
+    html += `<div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-gray-400 justify-center">
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-full bg-yellow-300"></span> 有打卡</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-full border-2 border-orange-400"></span> 今天</span>
+        <span class="flex items-center gap-1"><span class="text-red-500 font-bold text-sm">日</span> 法定节假日</span>
+        <span class="flex items-center gap-1"><span class="text-orange-400 font-bold text-sm">日</span> 周末</span>
+    </div>`;
+    document.getElementById("calendarContainer").innerHTML = html;
+    document.getElementById("calendarYearMonth").innerText = `${year}年 ${month+1}月`;
+}
+function prevMonth() { if (currentCalendarMonth===0){currentCalendarYear--;currentCalendarMonth=11;} else currentCalendarMonth--; renderCalendar(); }
+function nextMonth() { if (currentCalendarMonth===11){currentCalendarYear++;currentCalendarMonth=0;} else currentCalendarMonth++; renderCalendar(); }
+
+// ==================== 观心 ====================
+function loadMindForToday() {
+    const r = appData.mindRecords[getTodayStr()] || { best:'', improve:'' };
+    document.getElementById("bestThing").value = r.best||'';
+    document.getElementById("improveThing").value = r.improve||'';
+}
+function saveMind() {
+    const best = document.getElementById("bestThing").value.trim();
+    const improve = document.getElementById("improveThing").value.trim();
+    if (!best && !improve) { alert("请至少填写一项内容"); return; }
+    appData.mindRecords[getTodayStr()] = { best, improve, savedAt: getNowDateTime() };
+    saveData();
+    const h = document.getElementById("mindSaveHint"); h.classList.remove("hidden"); setTimeout(()=>h.classList.add("hidden"),2000);
+}
+function showMindHistory() {
+    const container = document.getElementById("mindHistoryList");
+    const entries = Object.entries(appData.mindRecords);
+    if (entries.length===0) { container.innerHTML = '<div class="text-center text-gray-400 py-4">暂无观心记录</div>'; }
+    else {
+        entries.sort((a,b) => b[0].localeCompare(a[0]));
+        let html = '';
+        entries.forEach(([date, r]) => {
+            html += `<div class="bg-gradient-to-r from-sky-50 to-white p-3 rounded-xl border-l-4 border-dopamine-sky"><div class="font-bold text-gray-700">📅 ${date}</div><div class="text-sm mt-1"><span class="font-medium text-dopamine-yellow">✨ 骄傲一刻：</span>${escapeHtml(r.best||'未记录')}</div><div class="text-sm mt-1"><span class="font-medium text-dopamine-mint">🌱 进步空间：</span>${escapeHtml(r.improve||'未记录')}</div></div>`;
+        });
+        container.innerHTML = html;
+    }
+    document.getElementById("mindHistoryModal").classList.add("active");
+}
+
+// ==================== Firebase 云同步 ====================
+let _fbApp = null, _fbDb = null, _syncKey = null;
+let _syncDebounce = null, _fbListener = null, _receiving = false;
+
+function _fbPath() { return `phd_sync/${_syncKey}/data`; }
+
+function _getSyncCfg() {
+    try {
+        const c = localStorage.getItem('_fb_cfg');
+        const k = localStorage.getItem('_fb_key');
+        if (c && k) return { cfg: JSON.parse(c), key: k };
+    } catch(e) {}
+    return null;
+}
+
+function setSyncStatus(status) {
+    const icon = document.getElementById('syncIcon');
+    const text = document.getElementById('syncText');
+    if (!icon || !text) return;
+    const states = {
+        none:       { cls: 'fas fa-cloud text-gray-300 text-sm',                      label: '未配置' },
+        connecting: { cls: 'fas fa-circle-notch fa-spin text-dopamine-sky text-sm',   label: '连接中...' },
+        syncing:    { cls: 'fas fa-sync-alt fa-spin text-dopamine-sky text-sm',        label: '同步中...' },
+        synced:     { cls: 'fas fa-cloud text-dopamine-mint text-sm',                 label: '已同步 ✓' },
+        error:      { cls: 'fas fa-exclamation-triangle text-dopamine-pink text-sm',   label: '同步异常' },
+    };
+    const s = states[status] || states.none;
+    icon.className = s.cls;
+    text.textContent = s.label;
+    text.className = status === 'synced' ? 'text-dopamine-mint text-xs font-medium'
+        : status === 'error' ? 'text-dopamine-pink text-xs font-medium'
+        : 'text-dopamine-sky text-xs font-medium';
+}
+
+function _sanitize(data) {
+    if (!data) return;
+    if (!data.workRecords)  data.workRecords  = {};
+    if (!data.leaveRecords) data.leaveRecords = {};
+    if (!data.mindRecords)  data.mindRecords  = {};
+    if (!data.tasks)        data.tasks        = [];
+    if (!data.focusSessions) data.focusSessions = [];
+    if (!data.foods)        data.foods        = [];
+    if (!data.moodHistory)  data.moodHistory  = {};
+    return data;
+}
+
+function _pushToCloud() {
+    if (!_fbDb || !_syncKey) return;
+    setSyncStatus('syncing');
+    _fbDb.ref(_fbPath()).set(appData)
+        .then(() => setSyncStatus('synced'))
+        .catch(e => { console.error('push error', e); setSyncStatus('error'); });
+}
+
+function _startListener() {
+    const ref = _fbDb.ref(_fbPath());
+    if (_fbListener) ref.off('value', _fbListener);
+    _fbListener = ref.on('value', snap => {
+        if (_receiving) return;
+        const cloud = snap.val();
+        if (!cloud) return;
+        const localTs = appData._lastModified || 0;
+        const cloudTs = cloud._lastModified || 0;
+        if (cloudTs > localTs + 1000) { // 云端比本地新超 1s 才覆盖
+            _receiving = true;
+            appData = _sanitize(cloud);
+            localStorage.setItem('phd_pro_v3', JSON.stringify(appData));
+            renderAll();
+            _receiving = false;
+            setSyncStatus('synced');
+        }
+    }, e => { console.error('listener error', e); setSyncStatus('error'); });
+}
+
+function initFirebaseSync() {
+    const sc = _getSyncCfg();
+    if (!sc) { setSyncStatus('none'); return; }
+    try {
+        _fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(sc.cfg);
+        _fbDb  = firebase.database(_fbApp);
+        _syncKey = sc.key;
+        setSyncStatus('connecting');
+
+        // 初始化：拉取云端，比较时间戳，以最新为准
+        _fbDb.ref(_fbPath()).once('value').then(snap => {
+            const cloud = snap.val();
+            const localTs = appData._lastModified || 0;
+            const cloudTs = cloud ? (cloud._lastModified || 0) : 0;
+            if (cloud && cloudTs > localTs) {
+                _receiving = true;
+                appData = _sanitize(cloud);
+                localStorage.setItem('phd_pro_v3', JSON.stringify(appData));
+                renderAll();
+                _receiving = false;
+            } else {
+                _pushToCloud(); // 本地更新，推送到云
+            }
+            setSyncStatus('synced');
+            _startListener(); // 建立实时监听
+        }).catch(e => { console.error('init fetch error', e); setSyncStatus('error'); });
+    } catch(e) {
+        console.error('Firebase init error:', e);
+        setSyncStatus('error');
+    }
+}
+
+// ── 设置弹窗 UI ──
+function openSyncSetup() {
+    const sc = _getSyncCfg();
+    if (sc) {
+        document.getElementById('firebaseConfigInput').value = JSON.stringify(sc.cfg, null, 2);
+        document.getElementById('syncKeyInput').value = sc.key;
+        document.getElementById('syncClearRow').classList.remove('hidden');
+    } else {
+        document.getElementById('firebaseConfigInput').value = '';
+        document.getElementById('syncKeyInput').value = '';
+        document.getElementById('syncClearRow').classList.add('hidden');
+    }
+    document.getElementById('syncSetupError').classList.add('hidden');
+    document.getElementById('syncSetupModal').classList.add('active');
+}
+
+function closeSyncSetup() {
+    document.getElementById('syncSetupModal').classList.remove('active');
+}
+
+function saveSyncConfig() {
+    const raw = document.getElementById('firebaseConfigInput').value.trim();
+    const key = document.getElementById('syncKeyInput').value.trim();
+    const errEl = document.getElementById('syncSetupError');
+
+    // 允许粘贴 const firebaseConfig = {...} 或 firebaseConfig = {...} 格式
+    const match = raw.match(/\{[\s\S]*\}/);
+    const cfgStr = match ? match[0] : raw;
+
+    if (!cfgStr) { errEl.textContent = '请粘贴 Firebase 配置'; errEl.classList.remove('hidden'); return; }
+    if (!key)    { errEl.textContent = '请输入同步密钥';        errEl.classList.remove('hidden'); return; }
+
+    let cfg;
+    try { cfg = JSON.parse(cfgStr); }
+    catch(e) { errEl.textContent = '配置格式错误，请粘贴纯 JSON（{ ... }）'; errEl.classList.remove('hidden'); return; }
+    if (!cfg.databaseURL) { errEl.textContent = '缺少 databaseURL，请确认已创建 Realtime Database'; errEl.classList.remove('hidden'); return; }
+
+    localStorage.setItem('_fb_cfg', JSON.stringify(cfg));
+    localStorage.setItem('_fb_key', key);
+    closeSyncSetup();
+
+    // 重置后重新连接
+    if (_fbListener && _fbDb) _fbDb.ref(_fbPath()).off('value', _fbListener);
+    _fbApp = null; _fbDb = null; _syncKey = null;
+    // Firebase app 只能初始化一次，需要删除旧 app
+    firebase.apps.forEach(app => app.delete().catch(()=>{}));
+    setTimeout(initFirebaseSync, 300);
+}
+
+function clearSyncConfig() {
+    if (!confirm('确定断开云同步？本地数据不受影响。')) return;
+    if (_fbListener && _fbDb) _fbDb.ref(_fbPath()).off('value', _fbListener);
+    localStorage.removeItem('_fb_cfg');
+    localStorage.removeItem('_fb_key');
+    firebase.apps.forEach(app => app.delete().catch(()=>{}));
+    _fbApp = null; _fbDb = null; _syncKey = null;
+    closeSyncSetup();
+    setSyncStatus('none');
+}
+
+window.openSyncSetup  = openSyncSetup;
+window.closeSyncSetup = closeSyncSetup;
+window.saveSyncConfig = saveSyncConfig;
+window.clearSyncConfig = clearSyncConfig;
+
+// ==================== 全局 ====================
+function renderAll() {
+    updateFocusDisplay(); renderWorkCheckDisplay(); renderTasks(); renderFoods();
+    updateStatistics(); updateMoodUI(); renderCalendar(); loadMindForToday();
+}
+function displayDate() {
+    const d = new Date();
+    document.getElementById("currentDate").innerText = `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}  ${['周日','周一','周二','周三','周四','周五','周六'][d.getDay()]}`;
+}
+function realtimeTick() { updateFocusDisplay(); renderWorkCheckDisplay(); updateStatistics(); }
+
+function bindEvents() {
+    document.getElementById("startFocusBtn").onclick = startFocus;
+    document.getElementById("stopFocusBtn").onclick = stopFocus;
+    document.getElementById("viewWorkCheckHistoryBtn").onclick = showWorkCheckHistory;
+    document.getElementById("prevMonthBtn").onclick = prevMonth;
+    document.getElementById("nextMonthBtn").onclick = nextMonth;
+    document.getElementById("saveMindBtn").onclick = saveMind;
+    document.getElementById("clearMindBtn").onclick = () => { document.getElementById("bestThing").value=""; document.getElementById("improveThing").value=""; };
+    document.getElementById("viewMindHistoryBtn").onclick = showMindHistory;
+    document.getElementById("viewMoodHistoryBtn").onclick = showMoodHistory;
+    document.getElementById("viewTaskHistoryBtn").onclick = showTaskHistory;
+    document.getElementById("viewFoodHistoryBtn").onclick = showFoodHistory;
+    // 请假弹窗事件
+    document.getElementById("leaveModalClose").onclick = closeLeaveModal;
+    document.getElementById("leaveCancelBtn").onclick = closeLeaveModal;
+    document.getElementById("leaveConfirmBtn").onclick = confirmLeave;
+    document.getElementById("cancelLeaveBtn").onclick = cancelLeave;
+    document.getElementById("leaveModal").addEventListener('click', e => { if (e.target === document.getElementById("leaveModal")) closeLeaveModal(); });
+    document.querySelectorAll('.close-modal-btn').forEach(btn => btn.onclick = () => document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active')));
+    document.querySelectorAll('.modal-overlay').forEach(modal => modal.addEventListener('click', e => { if (e.target===modal) modal.classList.remove('active'); }));
+    document.getElementById("taskInput").addEventListener("keypress", e => { if (e.key==="Enter") addTask(); });
+    document.getElementById("foodInput").addEventListener("keypress", e => { if (e.key==="Enter") addFood(); });
+    document.querySelectorAll('.mood-emoji').forEach(el => el.addEventListener('click', e => setMood(e.currentTarget.getAttribute('data-mood'))));
+}
+
+function init() {
+    loadData(); bindEvents(); displayDate(); renderAll();
+    setInterval(realtimeTick, 1000);
+    setInterval(displayDate, 60000);
+    initFirebaseSync(); // 启动云同步
+}
+init();
+
+window.workCheck = workCheck;
+window.workCheckin = workCheckin;
+window.openLeaveModal = openLeaveModal;
+window.addTask = addTask;
+window.addFood = addFood;
+window.deleteFood = deleteFood;
+window.changeTaskStatus = changeTaskStatus;
+window.deleteTask = deleteTask;
+</script>
+</body>
+</html>
